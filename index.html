@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天文学 惑星クイズ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-950 text-white min-h-screen flex flex-col items-center p-4" style="background:radial-gradient(ellipse at top, #0d1b4b 0%, #050a1f 60%)">
+<h1 class="text-2xl font-bold text-center mt-4 mb-2">天文学 惑星・衛星クイズ</h1>
+<p class="text-gray-400 text-center text-sm mb-4">太陽系の惑星と衛星に関する知識を試そう</p>
+
+<div class="max-w-md w-full">
+  <div class="flex justify-between text-sm mb-3">
+    <span>問題 <span id="qNum" class="text-blue-400 font-bold">1</span>/12</span>
+    <span>スコア: <span id="score" class="text-yellow-400 font-bold">0</span></span>
+  </div>
+  <div class="bg-opacity-20 bg-blue-900 border border-blue-800 rounded-xl p-5 mb-4">
+    <div class="text-xs text-blue-300 mb-2" id="qCategory"></div>
+    <h2 class="text-base font-semibold mb-1" id="qText">ロード中...</h2>
+    <p class="text-xs text-gray-500 italic" id="qHint"></p>
+  </div>
+
+  <div class="grid grid-cols-2 gap-2 mb-4" id="optGrid">
+    <button class="opt bg-gray-800 hover:bg-blue-800 border border-gray-700 py-3 px-2 rounded-xl text-sm transition" data-i="0" aria-label="選択肢A"></button>
+    <button class="opt bg-gray-800 hover:bg-blue-800 border border-gray-700 py-3 px-2 rounded-xl text-sm transition" data-i="1" aria-label="選択肢B"></button>
+    <button class="opt bg-gray-800 hover:bg-blue-800 border border-gray-700 py-3 px-2 rounded-xl text-sm transition" data-i="2" aria-label="選択肢C"></button>
+    <button class="opt bg-gray-800 hover:bg-blue-800 border border-gray-700 py-3 px-2 rounded-xl text-sm transition" data-i="3" aria-label="選択肢D"></button>
+  </div>
+
+  <div id="feedback" class="hidden bg-gray-800 border rounded-xl p-4 mb-3 text-sm"></div>
+  <div id="nextWrap" class="hidden">
+    <button id="nextBtn" class="w-full bg-blue-700 hover:bg-blue-600 font-bold py-2 rounded-xl" aria-label="次の問題">次の問題 →</button>
+  </div>
+
+  <div id="result" class="hidden bg-blue-950 border border-blue-700 rounded-xl p-6 text-center">
+    <div class="text-4xl mb-2" id="resultEmoji"></div>
+    <div class="text-xl font-bold"><span id="finalScore"></span> / 12</div>
+    <div id="resultMsg" class="text-sm text-gray-400 mt-2 mb-4"></div>
+    <button id="restartBtn" class="bg-blue-600 hover:bg-blue-500 font-bold px-8 py-2 rounded-xl" aria-label="もう一度挑戦">もう一度挑戦</button>
+  </div>
+</div>
+
+<script>
+const questions = [
+  { cat:'惑星の順序', text:'太陽から4番目の惑星は？', hint:'赤い惑星', ans:'火星', opts:['水星','金星','火星','木星'] },
+  { cat:'衛星', text:'太陽系で最大の衛星は？', hint:'木星の衛星で水星より大きい', ans:'ガニメデ', opts:['タイタン','カリスト','ガニメデ','エウロパ'] },
+  { cat:'惑星の特徴', text:'環（リング）を持つ惑星で最も有名なのは？', hint:'美しい輪を持つガス惑星', ans:'土星', opts:['木星','土星','天王星','海王星'] },
+  { cat:'軌道', text:'地球が太陽を1周（1年）するのに約何日？', hint:'うるう年で補正する', ans:'365日', opts:['300日','365日','400日','687日'] },
+  { cat:'衛星', text:'地球の衛星（月）までの平均距離はおよそ？', hint:'光速で約1.3秒', ans:'38万km', opts:['3.8万km','38万km','380万km','3800万km'] },
+  { cat:'惑星の大きさ', text:'太陽系で最大の惑星は？', hint:'大赤斑という嵐が有名', ans:'木星', opts:['木星','土星','天王星','海王星'] },
+  { cat:'惑星の特徴', text:'自転軸が約98度傾いて横倒しで公転する惑星は？', hint:'氷の巨人', ans:'天王星', opts:['金星','土星','天王星','海王星'] },
+  { cat:'衛星', text:'土星の最大の衛星で大気を持つのは？', hint:'液体メタンの湖がある', ans:'タイタン', opts:['タイタン','エンケラドス','ミマス','イアペトゥス'] },
+  { cat:'惑星の公転', text:'火星の公転周期は地球の何倍？', hint:'約687日', ans:'約1.9倍', opts:['約1.2倍','約1.9倍','約3倍','約5倍'] },
+  { cat:'探査', text:'太陽系を脱出した最初の人工物は？', hint:'1977年打ち上げ', ans:'ボイジャー1号', opts:['ボイジャー1号','ニューホライズンズ','カッシーニ','パイオニア10号'] },
+  { cat:'惑星の特徴', text:'太陽系で最も小さい惑星は？', hint:'最も太陽に近い惑星', ans:'水星', opts:['水星','火星','冥王星','金星'] },
+  { cat:'衛星の数', text:'木星の衛星の数は現在確認で？', hint:'2023年以降の発見で大幅増加', ans:'90個以上', opts:['4個','18個','67個','90個以上'] },
+];
+
+let qs = [], current = 0, score = 0, answered = false;
+
+function shuffle(a) { return [...a].sort(()=>Math.random()-.5); }
+
+function load() {
+  const q = qs[current];
+  document.getElementById('qNum').textContent = current + 1;
+  document.getElementById('qCategory').textContent = q.cat;
+  document.getElementById('qText').textContent = q.text;
+  document.getElementById('qHint').textContent = q.hint ? '💡 ' + q.hint : '';
+  document.getElementById('feedback').classList.add('hidden');
+  document.getElementById('nextWrap').classList.add('hidden');
+
+  const shuffled = shuffle(q.opts);
+  document.querySelectorAll('.opt').forEach((btn, i) => {
+    btn.textContent = shuffled[i];
+    btn.dataset.ans = shuffled[i];
+    btn.className = 'opt bg-gray-800 hover:bg-blue-800 border border-gray-700 py-3 px-2 rounded-xl text-sm transition';
+    btn.disabled = false;
+  });
+  answered = false;
+}
+
+function answer(val) {
+  if (answered) return;
+  answered = true;
+  const q = qs[current];
+  const correct = val === q.ans;
+  if (correct) { score++; document.getElementById('score').textContent = score; }
+
+  document.querySelectorAll('.opt').forEach(btn => {
+    btn.disabled = true;
+    if (btn.dataset.ans === q.ans) btn.className = btn.className.replace('bg-gray-800','bg-green-800').replace('border-gray-700','border-green-500');
+    else if (btn.dataset.ans === val && !correct) btn.className = btn.className.replace('bg-gray-800','bg-red-900').replace('border-gray-700','border-red-500');
+  });
+
+  const fb = document.getElementById('feedback');
+  fb.classList.remove('hidden');
+  fb.className = 'border rounded-xl p-4 mb-3 text-sm ' + (correct ? 'bg-green-900 border-green-700' : 'bg-red-950 border-red-800');
+  fb.textContent = correct ? '✅ 正解！ ' + q.ans : '❌ 不正解。正解は「' + q.ans + '」';
+
+  if (current < qs.length - 1) document.getElementById('nextWrap').classList.remove('hidden');
+  else setTimeout(showResult, 800);
+}
+
+function showResult() {
+  document.getElementById('result').classList.remove('hidden');
+  document.getElementById('finalScore').textContent = score;
+  const emojis = [,'😢','😢','😅','😅','🙂','🙂','😊','😊','👍','🏆','🥇','🌟'];
+  document.getElementById('resultEmoji').textContent = emojis[score] || '🌟';
+  document.getElementById('resultMsg').textContent = score >= 10 ? '宇宙マスター！' : score >= 6 ? 'よく知ってる！' : 'もっと宇宙を学ぼう！';
+}
+
+document.querySelectorAll('.opt').forEach(btn => btn.addEventListener('click', () => answer(btn.dataset.ans)));
+document.getElementById('nextBtn').addEventListener('click', () => { current++; load(); });
+document.getElementById('restartBtn').addEventListener('click', () => {
+  qs = shuffle(questions);
+  current = 0; score = 0;
+  document.getElementById('score').textContent = 0;
+  document.getElementById('result').classList.add('hidden');
+  load();
+});
+
+qs = shuffle(questions);
+load();
+</script>
+</body>
+</html>
